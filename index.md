@@ -204,7 +204,7 @@ ROM：https://github.com/TakebayashiNaoya/FANGS-OF-RAGNAROK/releases/tag/rom-lat
 **特技** : 溶接  
 **休日の過ごし方** : 積みゲーの消化、ネッ友とゲーム  
 **好きなゲームジャンル** : MMO、FPS、RPG、謎解き、サンドボックス、レース  
-**最近遊んだゲーム** : サブノーティカ2、リズム天国、スターフォックス
+**最近遊んだゲーム** : サブノーティカ2、リズム天国、スターフォックス、ドラゴンクエストモンスターズ4、バルダーズゲート3
 
 **長所** :   
 - **行動力** : 何をするにしても動き出しが速く、躊躇いがありません。試行回数が増える分、リカバリーも速いです。
@@ -218,11 +218,14 @@ ROM：https://github.com/TakebayashiNaoya/FANGS-OF-RAGNAROK/releases/tag/rom-lat
 - [1. プロジェクト概要](#1-プロジェクト概要)
   - [作品概要](#作品概要)
   - [ゲーム内容](#ゲーム内容)
+  - [操作方法](#操作方法)
   - [担当ソースコード](#担当ソースコード)
 - [2. エンジンの基盤](#2-エンジンの基盤)
   - [タグ付き確保によるメモリの可視化](#タグ付き確保によるメモリの可視化)
   - [エラー出力を2関数に統一](#エラー出力を2関数に統一)
   - [計測用のProfile構成を追加](#計測用のprofile構成を追加)
+  - [メモリを種類ごとに横棒で出す](#メモリを種類ごとに横棒で出す)
+  - [更新の順番を名前で決める](#更新の順番を名前で決める)
 - [3. 描画の土台](#3-描画の土台)
   - [バッファ数分のアロケーターでCPUとGPUを並列化](#バッファ数分のアロケーターでcpuとgpuを並列化)
   - [タイムスタンプによるGPU時間の計測](#タイムスタンプによるgpu時間の計測)
@@ -235,6 +238,17 @@ ROM：https://github.com/TakebayashiNaoya/FANGS-OF-RAGNAROK/releases/tag/rom-lat
   - [テクスチャ解像度を1024に制限](#テクスチャ解像度を1024に制限)
   - [GPUと同じ区分式でsRGB変換](#gpuと同じ区分式でsrgb変換)
   - [毛のメッシュだけ裏面を描画](#毛のメッシュだけ裏面を描画)
+- [6. 入力](#6-入力)
+  - [SDL3はパッドを読むためだけに使う](#sdl3はパッドを読むためだけに使う)
+  - [ゲームはボタンではなくアクションで読む](#ゲームはボタンではなくアクションで読む)
+- [7. 物理](#7-物理)
+  - [前作のBulletからJolt Physicsに替えた](#前作のbulletからjolt-physicsに替えた)
+  - [当たる組み合わせはゲームが表で決める](#当たる組み合わせはゲームが表で決める)
+- [8. アニメーションと戦闘](#8-アニメーションと戦闘)
+  - [再生の中身はozz-animationに任せる](#再生の中身はozz-animationに任せる)
+  - [ステートの遷移先を1か所に優先順で書く](#ステートの遷移先を1か所に優先順で書く)
+  - [キャンセルできるタイミングはクリップの.jsonに書く](#キャンセルできるタイミングはクリップのjsonに書く)
+  - [攻撃の当たり判定は舌の骨に付けた球で調べる](#攻撃の当たり判定は舌の骨に付けた球で調べる)
 
 ---
 
@@ -252,8 +266,8 @@ ROM：https://github.com/TakebayashiNaoya/FANGS-OF-RAGNAROK/releases/tag/rom-lat
 | 対応ハード | PC (Windows 11) / Xbox One（UWP、対応予定） |
 | 使用言語 | C++20、HLSL |
 | エンジン | 自作（DirectX12） |
-| 使用ライブラリ | Dear ImGui、DirectXMath |
-| 使用ツール | Visual Studio 2026<br>PIX<br>Blender<br>texconv<br>GitHub<br>Plastic SCM |
+| 使用ライブラリ | Dear ImGui<br>DirectXMath<br>SDL3（パッドの読み取りだけ）<br>Jolt Physics<br>ozz-animation<br>nlohmann/json |
+| 使用ツール | Visual Studio 2026<br>PIX<br>Blender<br>texconv<br>gltf2ozz<br>GitHub<br>Plastic SCM |
 | 計測環境 | RTX 4060 Laptop（資料の数字はすべてこの環境で測ったもの） |
 | GitHub URL | [https://github.com/TakebayashiNaoya/FANGS-OF-RAGNAROK](https://github.com/TakebayashiNaoya/FANGS-OF-RAGNAROK) |
 
@@ -267,6 +281,22 @@ ROM：https://github.com/TakebayashiNaoya/FANGS-OF-RAGNAROK/releases/tag/rom-lat
 
 [⇑目次に戻る](#目次)
 
+### 操作方法
+
+パッドはXboxのコントローラーで確かめています。キーボード・マウスとも同時に使えます。
+
+| 操作 | パッド（Xbox） | キーボード・マウス |
+|---|---|---|
+| 移動（倒す量で歩き・速歩・走り） | 左スティック | WASD（いつも走り） |
+| 視点 | 右スティック | マウス / 矢印キー |
+| 攻撃（3段のコンボ） | X | 左クリック |
+| 走りながら攻撃（跳びかかり） | 走りながら X | 走りながら左クリック |
+| 回避 | B | Space |
+
+起動したら画面をクリックするとカーソルが固定され、マウスで視点を回せます。Alt+Tabで外れます。
+
+[⇑目次に戻る](#目次)
+
 ### 担当ソースコード
 
 1人で制作しているため、`ThirdParty/` 以外はすべて自分で書いています。
@@ -275,37 +305,144 @@ ROM：https://github.com/TakebayashiNaoya/FANGS-OF-RAGNAROK/releases/tag/rom-lat
 <summary>エンジン（FangEngine）</summary>
 
 - FangEngine/
-  - Main.cpp
   - Application (.cpp / .h)
+  - Animation/
+    - AnimationEvent.h
+    - AnimationPlayback.h
+    - AnimationSystem (.cpp / .h)
+    - Animator (.cpp / .h)
+    - BlendSpace.h
+    - CrossFade.h
+    - PoseSampler (.cpp / .h)
+    - RootMotion.h
+    - Ozz/
+      - OzzMath.h
+      - OzzMemory (.cpp / .h)
   - Core/
+    - GameTime.h
+    - IResource.h
+    - IResourceFinder.h
     - Log (.cpp / .h)
     - Noncopyable.h
-    - Memory/
-      - Memory (.cpp / .h)
     - Math/
       - Math.h
-      - Vector.h
       - Matrix.h
       - Quaternion.h
+      - Vector.h
+    - Memory/
+      - FixedArray.h
+      - IdAllocator.h
+      - Memory (.cpp / .h)
+      - MemoryCounter (.cpp / .h)
+      - MemoryObject.h
+      - SlotPool.h
+      - StlAllocator.h
+      - Stats/
+        - MemoryGraph (.cpp / .h)
+        - ProcessMemory.h
+        - RuntimeHeap (.cpp / .h)
+        - VideoMemory.h
+        - Win32ProcessMemory.cpp
+  - GameObject/
+    - GameObjectManager (.cpp / .h)
+    - IGameObject.h
+    - UpdateGroup.h
+  - Input/
+    - InputManager (.cpp / .h)
+    - Action/
+      - Action.h
+      - ActionInput.h
+      - ActionSet.h
+    - Gamepad/
+      - DeadZone.h
+      - GamepadState.h
+      - SdlGamepadReader (.cpp / .h)
+      - SdlMemory (.cpp / .h)
+    - KeyboardMouse/
+      - KeyboardMouseState.h
+      - Win32KeyboardMouseReader (.cpp / .h)
+  - Physics/
+    - CharacterMover (.cpp / .h)
+    - Collider (.cpp / .h)
+    - PhysicsDebugDraw.cpp
+    - PhysicsWorld (.cpp / .h)
+    - Jolt/
+      - JoltMemory (.cpp / .h)
+      - JoltQuery (.cpp / .h)
+      - JoltShape (.cpp / .h)
+      - PhysicsWorldImpl.h
   - Render/
+    - GpuMemory (.cpp / .h)
+    - GpuResource (.cpp / .h)
     - RenderContext (.cpp / .h)
-    - DebugOverlay (.cpp / .h)
-    - CpuProfiler (.cpp / .h)
-    - GpuProfiler (.cpp / .h)
-    - Shader (.cpp / .h)
-    - RootSignature (.cpp / .h)
-    - PipelineState (.cpp / .h)
-    - ConstantBuffer (.cpp / .h)
-    - VertexBuffer (.cpp / .h)
-    - IndexBuffer (.cpp / .h)
-    - Model (.cpp / .h)
-    - ModelData (.cpp / .h)
-    - ModelPass (.cpp / .h)
-    - Texture (.cpp / .h)
-    - TextureData (.cpp / .h)
+    - Buffer/
+      - ConstantBuffer (.cpp / .h)
+      - IndexBuffer (.cpp / .h)
+      - VertexBuffer (.cpp / .h)
+    - Debug/
+      - CpuProfiler (.cpp / .h)
+      - DebugLineRenderer (.cpp / .h)
+      - DebugOverlay (.cpp / .h)
+      - GpuProfiler (.cpp / .h)
+      - ImGuiMemory (.cpp / .h)
+    - Pipeline/
+      - PipelineState (.cpp / .h)
+      - RootSignature (.cpp / .h)
+      - Shader (.cpp / .h)
+    - Scene/
+      - CameraData.h
+      - ModelPass (.cpp / .h)
+      - ModelRender (.cpp / .h)
+      - RenderScene (.cpp / .h)
+      - RenderView.h
+      - SceneLight.h
+  - Resource/
+    - ResourceManager (.cpp / .h)
+    - Animation/
+      - AnimationClip (.cpp / .h)
+      - AnimationSet (.cpp / .h)
+      - AnimationSetJson (.cpp / .h)
+      - OzzResource.h
+      - Skeleton (.cpp / .h)
+    - Model/
+      - Model (.cpp / .h)
+      - ModelData (.cpp / .h)
+    - Texture/
+      - Texture (.cpp / .h)
+      - TextureData (.cpp / .h)
   - Shaders/
-    - ModelVertexShader.hlsl
+    - DebugLinePixelShader.hlsl
+    - DebugLineVertexShader.hlsl
     - ModelPixelShader.hlsl
+    - ModelVertexShader.hlsl
+    - SkinnedModelVertexShader.hlsl
+
+</details>
+
+<details>
+<summary>ゲーム（Game）</summary>
+
+- Game/
+  - CollisionLayer.h
+  - Main.cpp
+  - Camera/
+    - FreeLookCamera (.cpp / .h)
+  - Character/
+    - Character (.cpp / .h)
+    - CharacterCommand.h
+    - CharacterStateMachine (.cpp / .h)
+    - EnemyController.h
+    - ICharacterController.h
+    - Player/
+      - PlayerController (.cpp / .h)
+    - Wolf/
+      - Wolf (.cpp / .h)
+      - WolfIState (.cpp / .h)
+      - WolfStateMachine (.cpp / .h)
+  - Stage/
+    - Room (.cpp / .h)
+  - StateMachine/
+    - StateMachineBase.h
 
 </details>
 
@@ -353,6 +490,37 @@ if (core::LogIfFailed(createResult, L"デバイスを作れなかった"))
 Debugは最適化がないため時間を測っても意味がなく、Releaseは計測の窓が出ないため、最適化したまま計測できるProfileを足しました。  
 Profileでは `_DEBUG` が定義されないため、`FANG_DEBUG_OR_PROFILE` という自分の定義で切り替えています。  
 Releaseでは計測の関数を空にしているため、呼ぶ側に `#ifdef` は要りません。
+
+[⇑目次に戻る](#目次)
+
+### メモリを種類ごとに横棒で出す
+
+使用量をOSに聞き、アセット・物理・アニメ・描画・開発用・その他の種類ごとに、CPUとGPUの量をImGuiの窓に横棒で出しています。  
+ImGui・SDL・Jolt・ozzの確保は関数を差し替えて `Memory` に通し、GPUのリソースは `RenderContext::CreateResource` の1か所で数えます。
+
+<img src="Assets/Memory_Window.png" width="600">
+
+[⇑目次に戻る](#目次)
+
+### 更新の順番を名前で決める
+
+ゲームの物は `UpdateGroup` の順に回します。「物理の後」を `PostPhysics` と書けば読めるため、順番は数字の優先度ではなく名前にしました。
+
+```c++
+enum EnUpdateGroup
+{
+    enUpdateGroup_PreUpdate,
+    enUpdateGroup_Gameplay,
+    enUpdateGroup_ParallelGameplay, // 自分しか触らない物。あとで並列にする
+    enUpdateGroup_PostPhysics,
+    enUpdateGroup_PostAnimation,
+    enUpdateGroup_Camera,
+    enUpdateGroup_Late,
+};
+```
+
+`Update` の途中で作った物は待ちの列に積み、次のフレームの頭で `Start` してから更新の列へ移します。消すときも旗を立てるだけで、フレームの最後にまとめて消します。  
+こうすると、フレームの途中でほかの物のポインタが無効になることがありません。
 
 [⇑目次に戻る](#目次)
 
@@ -513,16 +681,137 @@ float3 LinearToSrgb(float3 linearColor)
 ### 毛のメッシュだけ裏面を描画
 
 狼の毛は、透明度のテクスチャで抜いた板6,332枚でできています。板は表からしか描かれないため、後ろから見ると毛が消えました。  
-裏面も描く方法を3通り比べました。
+裏面も描く方法を3通り比べました（ライティングを入れた後、1080pで1.6m離れて横から、PIXで5回測った中央値）。
 
 | 案 | 後ろから見た毛 | モデルのドローの合計 | 体のピクセルシェーダーの回数 | 判断 |
 |---|---|---|---|---|
-| 裏面を描かない | <img src="Assets/Fur_None_Back.png" width="110"> | 102.4µs | 206,623 | 不採用。後ろから見ると毛が消える |
-| 狼全体で裏面も描く | <img src="Assets/Fur_All_Back.png" width="110"> | 133.1µs | 415,303 | 不採用。閉じた体の裏面にもピクセルシェーダーが走り、回数が倍になる |
-| **毛だけ裏面も描く** | <img src="Assets/Fur_MaskOnly_Back.png" width="110"> | 133.1µs | 206,623 | **採用** |
+| 裏面を描かない | <img src="Assets/Fur_None_Back.png" width="110"> | 121.9µs | 約9.5万 | 不採用。後ろから見ると毛が消える |
+| 狼全体で裏面も描く | <img src="Assets/Fur_All_Back.png" width="110"> | 154.6µs | 約19万 | 不採用。閉じた体の裏面にもピクセルシェーダーが走り、回数が倍になる |
+| **毛だけ裏面も描く** | <img src="Assets/Fur_MaskOnly_Back.png" width="110"> | 151.6µs | 約9.5万 | **採用** |
 
  <img src="Assets/Fur_Compare.gif" width="600">
 
-今はピクセルシェーダーが軽く、「全体」と「毛だけ」で時間の差は出ていませんが、「毛だけ」ならピクセルシェーダーの回数が半分で済みます。ライティングを入れて重くなったら測り直します。
+「全体」と「毛だけ」の差は3µsで、測りのぶれに収まっています。それでも「毛だけ」ならピクセルシェーダーの回数が半分で済むため、こちらを採りました。PBRでピクセルシェーダーが重くなったら測り直します。
+
+[⇑目次に戻る](#目次)
+
+---
+
+## 6. 入力
+
+### SDL3はパッドを読むためだけに使う
+
+XInputではDualSenseを読めないため、PCのパッドはSDL3で読んでいます。  
+ただし、ループをSDLに任せるとXbox版とループが2通りになるため、SDLのウィンドウは作らず、パッドの機能だけを初期化しています。SDLを呼ぶのは1ファイルだけにしました。
+
+SDLでキーを読むには今のウィンドウをSDLに包ませる必要があり、メッセージの処理が二重になるため、キーボードとマウスはWin32で読んでいます。
+
+[⇑目次に戻る](#目次)
+
+### ゲームはボタンではなくアクションで読む
+
+ボタンとスティックは `InputManager` がアクションに直し、ゲームはアクションだけを読みます。ゲームのコードにボタン名は出てきません。
+
+| アクション | パッド（Xbox） | キーボード・マウス |
+|---|---|---|
+| `Move`（移動） | 左スティック | WASD |
+| `Look`（視点） | 右スティック | 矢印キー / マウスの移動 |
+| `Attack`（攻撃） | X | 左クリック |
+| `Dodge`（回避） | B | Space |
+| `LockOn`（ロックオン） | 右スティック押し込み | Q |
+
+スティックの遊びは、軸ごとに除くと、斜めに倒したときに軸へ吸われるため、円形に除いています。
+
+```c++
+inline core::Vector2 ApplyRadialDeadZone(const core::Vector2& stick)
+{
+    const float length = core::Length(stick);
+    if (length <= DEAD_ZONE) return core::Vector2::ZERO;
+
+    const float scale = core::Remap(length, DEAD_ZONE, SATURATION, 0.0f, 1.0f) / length;
+    return stick * scale;
+}
+```
+
+[⇑目次に戻る](#目次)
+
+---
+
+## 7. 物理
+
+### 前作のBulletからJolt Physicsに替えた
+
+| | 前作（Bullet Physics） | 今作（Jolt Physics） |
+|---|---|---|
+| キャラクターの移動 | 682行を自作 | `CharacterVirtual` を包んで151行 |
+| メモリの確保 | 数えていない | 確保の関数を差し替え、`Memory` の「物理」として数える |
+
+Joltの型は `PhysicsWorld`・`Collider`・`CharacterMover` の3クラスの中だけに置き、ゲームからは見えません。
+
+<img src="Assets/Collision_Lines.gif" width="560">
+
+緑はキャラクターの体、黄色は口に付けた攻撃の球です。
+
+[⇑目次に戻る](#目次)
+
+### 当たる組み合わせはゲームが表で決める
+
+エンジンはレイヤーの番号と「当たる組み合わせ」の表だけを持ち、名前と中身はゲームが起動時に書きます。
+
+```c++
+physicsWorld.SetLayersCollide(enCollisionLayer_Stage, enCollisionLayer_Player, true);
+physicsWorld.SetLayersCollide(enCollisionLayer_Player, enCollisionLayer_Enemy, true);
+physicsWorld.SetLayersCollide(enCollisionLayer_PlayerAttack, enCollisionLayer_Enemy, true);
+```
+
+[⇑目次に戻る](#目次)
+
+---
+
+## 8. アニメーションと戦闘
+
+### 再生の中身はozz-animationに任せる
+
+サンプリングとブレンドはozz-animationに任せ、再生機の `Animator` だけを書きました。  
+構成を変えるたびにlibを作り直さずに済み、デバッガーで中にも入れるため、ozzはlibを置かず、ソースをVisual Studioのプロジェクトに入れています。
+
+遠くの敵の姿勢を間引いても、時間とルートモーションは進むようにするため、時間を進める `Advance` と、姿勢を作る `Evaluate` は分けています。
+
+[⇑目次に戻る](#目次)
+
+### ステートの遷移先を1か所に優先順で書く
+
+狼の動きは、ステート1つにクラス1つで持っています。ただし、被弾や死亡は「どのステートからでも遷移する」ため、各ステートに書くと同じ行が全部に要り、優先順もばらけます。そのため、ステートの遷移先は各ステートには書かず、1つの関数に優先順で並べました。
+
+攻撃は、左のかみつき ➡ 右のかみつき ➡ 跳びかかりの3段のコンボです。3段目からはつながず、流し終えるまで待たせて区切りを作っています。
+
+[⇑目次に戻る](#目次)
+
+### キャンセルできるタイミングはクリップの.jsonに書く
+
+攻撃が当たる時間・コンボへつなげる時間・回避で止められる時間は、C++には書かず、クリップと同じ名前の.jsonに秒で書いています。  
+いつ動けるかはクリップの姿勢で決まるため、クリップを差し替えてもC++を直さずに済みます。
+
+```json
+"intervalEvents": [
+  { "name": "Hit",    "start": 0.6, "end": 0.85 },
+  { "name": "Cancel", "start": 0.0, "end": 1.2 },
+  { "name": "Combo",  "start": 0.8, "end": 1.2 }
+]
+```
+
+[⇑目次に戻る](#目次)
+
+### 攻撃の当たり判定は舌の骨に付けた球で調べる
+
+攻撃の当たり判定は、舌の先の骨に付けた半径0.4mの球で調べます。球は毎フレーム骨の位置へ置き直し、`Hit` の区間の間だけ相手と重なっているかを見ます。
+
+| 案 | 判断 |
+|---|---|
+| 普通の球 | 不採用。相手の移動の処理が球を壁として扱い、噛まれた相手が押し出される |
+| 物理の接触の知らせを使う | 不採用。作業スレッドから届くため、受け渡しの仕組みが別に要る |
+| **重ならない球（センサー）を区間の間だけ調べる** | **採用** |
+
+口が1フレームに動くのは約0.12mで、球より小さいため、間をすり抜ける心配はないと判断しました。
 
 [⇑目次に戻る](#目次)

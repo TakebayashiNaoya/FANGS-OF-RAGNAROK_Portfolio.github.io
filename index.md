@@ -301,7 +301,7 @@ ROM：https://github.com/TakebayashiNaoya/FANGS-OF-RAGNAROK/releases/tag/rom-lat
 
 1人で制作しているため、`ThirdParty/` 以外はすべて自分で書いています。
 
-<details>
+<details markdown="1">
 <summary>エンジン（FangEngine）</summary>
 
 - FangEngine/
@@ -419,7 +419,7 @@ ROM：https://github.com/TakebayashiNaoya/FANGS-OF-RAGNAROK/releases/tag/rom-lat
 
 </details>
 
-<details>
+<details markdown="1">
 <summary>ゲーム（Game）</summary>
 
 - Game/

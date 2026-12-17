@@ -288,6 +288,9 @@ ROM：[https://github.com/TakebayashiNaoya/FANGS-OF-RAGNAROK/releases/tag/rom-la
 
 パッドはXboxのコントローラーで確かめています。キーボード・マウスとも同時に使えます。
 
+ <img src="Assets/Controls_Pad.png" width="760">
+ <img src="Assets/Controls_KeyboardMouse.png" width="760">
+
 | 操作 | パッド（Xbox） | キーボード・マウス |
 |---|---|---|
 | 移動（倒す量で歩き・速歩・走り） | 左スティック | WASD（いつも走り） |

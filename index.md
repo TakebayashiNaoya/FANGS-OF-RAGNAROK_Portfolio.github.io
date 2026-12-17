@@ -243,12 +243,13 @@ ROM：https://github.com/TakebayashiNaoya/FANGS-OF-RAGNAROK/releases/tag/rom-lat
   - [ゲームはボタンではなくアクションで読む](#ゲームはボタンではなくアクションで読む)
 - [7. 物理](#7-物理)
   - [前作のBulletからJolt Physicsに替えた](#前作のbulletからjolt-physicsに替えた)
-  - [当たる組み合わせはゲームが表で決める](#当たる組み合わせはゲームが表で決める)
 - [8. アニメーションと戦闘](#8-アニメーションと戦闘)
   - [再生の中身はozz-animationに任せる](#再生の中身はozz-animationに任せる)
   - [ステートの遷移先を1か所に優先順で書く](#ステートの遷移先を1か所に優先順で書く)
-  - [キャンセルできるタイミングはクリップの.jsonに書く](#キャンセルできるタイミングはクリップのjsonに書く)
-  - [攻撃の当たり判定は舌の骨に付けた球で調べる](#攻撃の当たり判定は舌の骨に付けた球で調べる)
+  - [攻撃・キャンセル・コンボのタイミングはクリップの.jsonで決める](#攻撃キャンセルコンボのタイミングはクリップのjsonで決める)
+  - [敵のAIはプレイヤーの入力と同じ命令で狼を動かす](#敵のaiはプレイヤーの入力と同じ命令で狼を動かす)
+- [9. UI](#9-ui)
+  - [Unityを手本にした、画面・オブジェクト・パーツの3段](#unityを手本にした画面オブジェクトパーツの3段)
 
 ---
 
@@ -266,7 +267,7 @@ ROM：https://github.com/TakebayashiNaoya/FANGS-OF-RAGNAROK/releases/tag/rom-lat
 | 対応ハード | PC (Windows 11) / Xbox One（UWP、対応予定） |
 | 使用言語 | C++20、HLSL |
 | エンジン | 自作（DirectX12） |
-| 使用ライブラリ | Dear ImGui<br>DirectXMath<br>SDL3（パッドの読み取りだけ）<br>Jolt Physics<br>ozz-animation<br>nlohmann/json |
+| 使用ライブラリ | Dear ImGui<br>DirectXMath<br>SDL3（パッドの読み取りだけ）<br>Jolt Physics<br>ozz-animation<br>nlohmann/json<br>miniaudio |
 | 使用ツール | Visual Studio 2026<br>PIX<br>Blender<br>texconv<br>gltf2ozz<br>GitHub<br>Plastic SCM |
 | 計測環境 | RTX 4060 Laptop（資料の数字はすべてこの環境で測ったもの） |
 | GitHub URL | [https://github.com/TakebayashiNaoya/FANGS-OF-RAGNAROK](https://github.com/TakebayashiNaoya/FANGS-OF-RAGNAROK) |
@@ -278,6 +279,8 @@ ROM：https://github.com/TakebayashiNaoya/FANGS-OF-RAGNAROK/releases/tag/rom-lat
 北欧神話を世界観とした3Dアクションゲームです。  
 プレイヤーは狼1匹を操作して神々の軍勢と戦い、最終ボスのオーディンを倒すとクリアです。  
 5分間の雑魚戦でレベルとアイテムを集め、5分たつとオーディン戦に入ります。
+
+今は、敵の狼1匹が近づいて噛みつき、HPが0になったほうが倒れるところまで動きます。
 
 [⇑目次に戻る](#目次)
 
@@ -318,6 +321,9 @@ ROM：https://github.com/TakebayashiNaoya/FANGS-OF-RAGNAROK/releases/tag/rom-lat
     - Ozz/
       - OzzMath.h
       - OzzMemory (.cpp / .h)
+  - Audio/
+    - AudioSystem (.cpp / .h)
+    - Miniaudio.cpp
   - Core/
     - GameTime.h
     - IResource.h
@@ -396,6 +402,11 @@ ROM：https://github.com/TakebayashiNaoya/FANGS-OF-RAGNAROK/releases/tag/rom-lat
       - RenderScene (.cpp / .h)
       - RenderView.h
       - SceneLight.h
+    - UI/
+      - UIBatch (.cpp / .h)
+      - UIDrawList (.cpp / .h)
+      - UIPass (.cpp / .h)
+      - UIQuad.h
   - Resource/
     - ResourceManager (.cpp / .h)
     - Animation/
@@ -410,12 +421,26 @@ ROM：https://github.com/TakebayashiNaoya/FANGS-OF-RAGNAROK/releases/tag/rom-lat
     - Texture/
       - Texture (.cpp / .h)
       - TextureData (.cpp / .h)
+    - UI/
+      - UILayout (.cpp / .h)
+      - UILayoutJson (.cpp / .h)
   - Shaders/
     - DebugLinePixelShader.hlsl
     - DebugLineVertexShader.hlsl
     - ModelPixelShader.hlsl
     - ModelVertexShader.hlsl
     - SkinnedModelVertexShader.hlsl
+    - UIImagePixelShader.hlsl
+    - UISolidPixelShader.hlsl
+    - UIVertexShader.hlsl
+  - UI/
+    - UIContext (.cpp / .h)
+    - UITransform (.cpp / .h)
+    - Layout/
+      - UILayoutBuilder (.cpp / .h)
+    - Screen/
+      - UIScreen (.cpp / .h)
+      - UIScreenManager (.cpp / .h)
 
 </details>
 
@@ -431,18 +456,27 @@ ROM：https://github.com/TakebayashiNaoya/FANGS-OF-RAGNAROK/releases/tag/rom-lat
     - Character (.cpp / .h)
     - CharacterCommand.h
     - CharacterStateMachine (.cpp / .h)
-    - EnemyController.h
+    - CharacterStatus.h
     - ICharacterController.h
+    - Enemy/
+      - EnemyAIIState (.cpp / .h)
+      - EnemyAIStateMachine (.cpp / .h)
+      - EnemyController (.cpp / .h)
     - Player/
       - PlayerController (.cpp / .h)
     - Wolf/
       - Wolf (.cpp / .h)
       - WolfIState (.cpp / .h)
       - WolfStateMachine (.cpp / .h)
+  - Json/
+    - JsonFile (.cpp / .h)
   - Stage/
     - Room (.cpp / .h)
   - StateMachine/
-    - StateMachineBase.h
+    - StateMachineBase (.cpp / .h)
+  - UI/
+    - InGameScreen (.cpp / .h)
+    - InGameUI (.cpp / .h)
 
 </details>
 
@@ -506,21 +540,9 @@ ImGui・SDL・Jolt・ozzの確保は関数を差し替えて `Memory` に通し�
 
 ゲームの物は `UpdateGroup` の順に回します。「物理の後」を `PostPhysics` と書けば読めるため、順番は数字の優先度ではなく名前にしました。
 
-```c++
-enum EnUpdateGroup
-{
-    enUpdateGroup_PreUpdate,
-    enUpdateGroup_Gameplay,
-    enUpdateGroup_ParallelGameplay, // 自分しか触らない物。あとで並列にする
-    enUpdateGroup_PostPhysics,
-    enUpdateGroup_PostAnimation,
-    enUpdateGroup_Camera,
-    enUpdateGroup_Late,
-};
-```
+<img src="Assets/Update_Order.png" width="760">
 
-`Update` の途中で作った物は待ちの列に積み、次のフレームの頭で `Start` してから更新の列へ移します。消すときも旗を立てるだけで、フレームの最後にまとめて消します。  
-こうすると、フレームの途中でほかの物のポインタが無効になることがありません。
+`Update` の途中で作った物は次のフレームの頭で `Start` し、消す物はフレームの最後にまとめて消します。フレームの途中で、ほかの物のポインタが無効になることはありません。
 
 [⇑目次に戻る](#目次)
 
@@ -712,26 +734,9 @@ SDLでキーを読むには今のウィンドウをSDLに包ませる必要が�
 
 ボタンとスティックは `InputManager` がアクションに直し、ゲームはアクションだけを読みます。ゲームのコードにボタン名は出てきません。
 
-| アクション | パッド（Xbox） | キーボード・マウス |
-|---|---|---|
-| `Move`（移動） | 左スティック | WASD |
-| `Look`（視点） | 右スティック | 矢印キー / マウスの移動 |
-| `Attack`（攻撃） | X | 左クリック |
-| `Dodge`（回避） | B | Space |
-| `LockOn`（ロックオン） | 右スティック押し込み | Q |
+<img src="Assets/Input_Actions.png" width="760">
 
-スティックの遊びは、軸ごとに除くと、斜めに倒したときに軸へ吸われるため、円形に除いています。
-
-```c++
-inline core::Vector2 ApplyRadialDeadZone(const core::Vector2& stick)
-{
-    const float length = core::Length(stick);
-    if (length <= DEAD_ZONE) return core::Vector2::ZERO;
-
-    const float scale = core::Remap(length, DEAD_ZONE, SATURATION, 0.0f, 1.0f) / length;
-    return stick * scale;
-}
-```
+スティックの遊びは、軸ごとに除くと斜めに倒したときに軸へ吸われるため、円形に除いています。
 
 [⇑目次に戻る](#目次)
 
@@ -754,18 +759,6 @@ Joltの型は `PhysicsWorld`・`Collider`・`CharacterMover` の3クラスの中
 
 [⇑目次に戻る](#目次)
 
-### 当たる組み合わせはゲームが表で決める
-
-エンジンはレイヤーの番号と「当たる組み合わせ」の表だけを持ち、名前と中身はゲームが起動時に書きます。
-
-```c++
-physicsWorld.SetLayersCollide(enCollisionLayer_Stage, enCollisionLayer_Player, true);
-physicsWorld.SetLayersCollide(enCollisionLayer_Player, enCollisionLayer_Enemy, true);
-physicsWorld.SetLayersCollide(enCollisionLayer_PlayerAttack, enCollisionLayer_Enemy, true);
-```
-
-[⇑目次に戻る](#目次)
-
 ---
 
 ## 8. アニメーションと戦闘
@@ -783,35 +776,53 @@ physicsWorld.SetLayersCollide(enCollisionLayer_PlayerAttack, enCollisionLayer_En
 
 狼の動きは、ステート1つにクラス1つで持っています。ただし、被弾や死亡は「どのステートからでも遷移する」ため、各ステートに書くと同じ行が全部に要り、優先順もばらけます。そのため、ステートの遷移先は各ステートには書かず、1つの関数に優先順で並べました。
 
+<img src="Assets/StateMachine_Structure.png" width="760">
+
 攻撃は、左のかみつき ➡ 右のかみつき ➡ 跳びかかりの3段のコンボです。3段目からはつながず、流し終えるまで待たせて区切りを作っています。
 
 [⇑目次に戻る](#目次)
 
-### キャンセルできるタイミングはクリップの.jsonに書く
+### 攻撃・キャンセル・コンボのタイミングはクリップの.jsonで決める
 
-攻撃が当たる時間・コンボへつなげる時間・回避で止められる時間は、C++には書かず、クリップと同じ名前の.jsonに秒で書いています。  
-いつ動けるかはクリップの姿勢で決まるため、クリップを差し替えてもC++を直さずに済みます。
+攻撃が当たる区間、回避でモーションを止められる区間、次の段の攻撃を受け付ける区間は、C++には書かず、クリップと同じ名前の.jsonに秒で書いています。
 
-```json
-"intervalEvents": [
-  { "name": "Hit",    "start": 0.6, "end": 0.85 },
-  { "name": "Cancel", "start": 0.0, "end": 1.2 },
-  { "name": "Combo",  "start": 0.8, "end": 1.2 }
-]
-```
+<img src="Assets/Clip_Events.png" width="760">
+
+.jsonを読むのは `AnimationClip`、今の再生位置が区間に入っているかを見るのは `AnimationEvent`、区間で再生の速さを変えるのは `AnimationPlayback` です。
 
 [⇑目次に戻る](#目次)
 
-### 攻撃の当たり判定は舌の骨に付けた球で調べる
+### 敵のAIはプレイヤーの入力と同じ命令で狼を動かす
 
-攻撃の当たり判定は、舌の先の骨に付けた半径0.4mの球で調べます。球は毎フレーム骨の位置へ置き直し、`Hit` の区間の間だけ相手と重なっているかを見ます。
+敵のAIも、狼の体と同じ土台のステートマシンで作っています（[ステートの遷移先を1か所に優先順で書く](#ステートの遷移先を1か所に優先順で書く)の図の右）。  
+AIは状況を見て命令を書くだけで、狼のステートには触りません。プレイヤーは入力を、敵はAIの考えを、同じ型の命令 `CharacterCommand` にして、同じ `WolfStateMachine` に渡します。
 
-| 案 | 判断 |
-|---|---|
-| 普通の球 | 不採用。相手の移動の処理が球を壁として扱い、噛まれた相手が押し出される |
-| 物理の接触の知らせを使う | 不採用。作業スレッドから届くため、受け渡しの仕組みが別に要る |
-| **重ならない球（センサー）を区間の間だけ調べる** | **採用** |
+<img src="Assets/Character_Flow.png" width="760">
 
-口が1フレームに動くのは約0.12mで、球より小さいため、間をすり抜ける心配はないと判断しました。
+死亡を最優先にする判断が狼の1か所に残り、狼を動かす入口も1つで済むため、この形にしました。
+
+[⇑目次に戻る](#目次)
+
+---
+
+## 9. UI
+
+### Unityを手本にした、画面・オブジェクト・パーツの3段
+
+Unityを手本にしたUIの構造を作りました。
+
+<img src="Assets/InGame_HpBar.png" width="600">
+
+左上がプレイヤーのHPバーです。敵に噛まれると減ります。
+
+<img src="Assets/UI_Hierarchy.png" width="760">
+
+| 段 | クラス | 持つ物 |
+|---|---|---|
+| 画面 | `UIScreen` | オブジェクト |
+| オブジェクト | `UIObject` | 子のオブジェクトとパーツ |
+| パーツ | `UIImage`・`UIGauge` | 実際に描く物 |
+
+配置はすべてレイアウトの.jsonに書いて読み込むため、C++の側はレイアウトの.jsonのパスを書くだけで画面を作れます。
 
 [⇑目次に戻る](#目次)

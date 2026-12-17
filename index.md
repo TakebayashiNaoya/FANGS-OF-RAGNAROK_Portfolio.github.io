@@ -186,9 +186,9 @@ p > a[href*="%E7%9B%AE%E6%AC%A1"]:hover {
 
 ---
 
-説明資料：https://takebayashinaoya.github.io/FANGS-OF-RAGNAROK_Portfolio.github.io/  
-ソースコード：https://github.com/TakebayashiNaoya/FANGS-OF-RAGNAROK  
-ROM：https://github.com/TakebayashiNaoya/FANGS-OF-RAGNAROK/releases/tag/rom-latest  
+説明資料：[https://takebayashinaoya.github.io/FANGS-OF-RAGNAROK_Portfolio.github.io/](https://takebayashinaoya.github.io/FANGS-OF-RAGNAROK_Portfolio.github.io/)  
+ソースコード：[https://github.com/TakebayashiNaoya/FANGS-OF-RAGNAROK](https://github.com/TakebayashiNaoya/FANGS-OF-RAGNAROK)  
+ROM：[https://github.com/TakebayashiNaoya/FANGS-OF-RAGNAROK/releases/tag/rom-latest](https://github.com/TakebayashiNaoya/FANGS-OF-RAGNAROK/releases/tag/rom-latest)  
 
 ---
 
